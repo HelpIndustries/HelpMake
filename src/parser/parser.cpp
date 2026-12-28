@@ -1080,7 +1080,8 @@ int Parser::parseSection(const FileSection &section, Config &target, bool isRoot
         }
 
         if (auto argumentsValue = fieldValue(line, "Arguments:"); argumentsValue) {
-            parseArgument(target, *argumentsValue);
+            for (const auto &name : splitArgs(*argumentsValue))
+                parseArgument(target, name);
             continue;
         }
 
