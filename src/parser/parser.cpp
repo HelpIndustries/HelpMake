@@ -906,7 +906,7 @@ int Parser::parseSection(const FileSection &section, Config &target, bool isRoot
                 target.v_Copy.push_back(value);
             else if (currentBlock == "Gen")
                 for (const auto &name : splitArgs(value))
-                    parseArgument(target, name);
+                    target.v_Gens.push_back(name);
             else if (currentBlock == "Argument")
                 parseArgument(target, value);
             else if (currentBlock == "Subset")
@@ -932,8 +932,15 @@ int Parser::parseSection(const FileSection &section, Config &target, bool isRoot
             }
         }
         if (blockMatched) {
-            if (line.find("}") != std::string_view::npos)
+            const std::size_t open = line.find('{');
+            const std::size_t close = line.rfind('}');
+            if (close != std::string_view::npos && close > open) {
+                FileSection oneLine;
+                oneLine.configName = section.configName;
+                oneLine.lines = {std::string(line.substr(0, open + 1)), std::string(line.substr(open + 1, close - open - 1)), "}"};
                 currentBlock.clear();
+                parseSection(oneLine, target, isRoot);
+            }
             continue;
         }
 
