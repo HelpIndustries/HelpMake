@@ -25,7 +25,7 @@ void Parser::parseArgument(Config &config, std::string_view value) {
         }
     }
 
-    if (std::any_of(argMap.begin(), argMap.end(), [value](const auto &pair) {
+    if (std::none_of(argMap.begin(), argMap.end(), [value](const auto &pair) {
             return pair.first == to_lower(value);
         })) {
         cfg.v_Errors.push_back(std::format("[HelpMake] Error: Unknown argument '{}'", value));

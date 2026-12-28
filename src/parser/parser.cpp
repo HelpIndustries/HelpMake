@@ -905,7 +905,8 @@ int Parser::parseSection(const FileSection &section, Config &target, bool isRoot
             else if (currentBlock == "Copy")
                 target.v_Copy.push_back(value);
             else if (currentBlock == "Gen")
-                target.v_Gens.push_back(value);
+                for (const auto &name : splitArgs(value))
+                    parseArgument(target, name);
             else if (currentBlock == "Argument")
                 parseArgument(target, value);
             else if (currentBlock == "Subset")
@@ -1072,7 +1073,8 @@ int Parser::parseSection(const FileSection &section, Config &target, bool isRoot
         }
 
         if (auto argumentsValue = fieldValue(line, "Arguments:"); argumentsValue) {
-            parseArgument(target, *argumentsValue);
+            for (const auto &name : splitArgs(*argumentsValue))
+                parseArgument(target, name);
             continue;
         }
 
