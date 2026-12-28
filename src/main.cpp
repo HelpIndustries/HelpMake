@@ -87,7 +87,7 @@ int main(int argc, char *argv[]) {
         Parser::Init init;
         init.run();
     } else if (argument == "--show") {
-        hm::cli::show(filename, config);
+        return hm::cli::show(filename, config);
     } else if (argument == "--watch" || argument == "-w") {
         config.watch = true;
         return hm::cli::build(argc, argv, config, filename);
@@ -501,6 +501,7 @@ int main(int argc, char *argv[]) {
         return hm::cli::build(argc, argv, config, filename);
     } else {
         hp::printlnCl("[HelpMake] Error: Invalid command. Use \"--help\" for available commands.", hp::RED);
+        return 1;
     }
 
     std::filesystem::current_path(originalDir);
