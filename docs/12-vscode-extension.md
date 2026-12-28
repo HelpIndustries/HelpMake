@@ -42,13 +42,3 @@ Language support, live error diagnostics, and build commands for [HelpMake](http
 | **HelpMake: Clean** (`helpmake.clean`) | `hm --clean` | Cleans build artifacts in the workspace root |
 | **HelpMake: New File** (`helpmake.new_file`) | - | Creates and opens a starter `HelpMake.txt` in the workspace root |
 
-## Extension Settings
-
-Configure HelpMake in your VS Code `settings.json`:
-
-| Setting | Type | Default | Description |
-| --- | --- | --- | --- |
-| `helpmake.build_arguments` | `string[]` | `[]` | Extra CLI arguments passed to `hm` when building (e.g., `["--debug", "--verbose"]`). |
-
-## License
-This program is licensed under the MIT License. See [LICENSE](LICENSE) for details.
