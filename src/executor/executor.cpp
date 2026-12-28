@@ -497,7 +497,7 @@ int Parser::executeConfig(const Config &c, const std::string &name) {
         }
     }
 
-    if (expandedFiles.empty() && c.v_Modules.empty() && (!c.v_Subsets.empty() || !c.v_Depends.empty())) {
+    if (expandedFiles.empty() && c.v_inputFiles.empty() && (!c.v_Subsets.empty() || !c.v_Depends.empty())) {
         if (!c.Postcmd.empty() && !c.dryRun) {
             auto post = hm::Process::run(c.Postcmd);
             if (!post.output.empty()) {
