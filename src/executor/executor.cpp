@@ -363,6 +363,7 @@ int Parser::executeConfig(const Config &c, const std::string &name) {
 
                     auto res = hm::Process::run(cmd);
                     if (res.exitCode != 0) {
+                        std::filesystem::remove(timeFile);
                         hp::printlnCl(std::format("\n[HelpMake] Error: Task '{}' failed.", task.name), hp::RED);
                         if (!res.output.empty())
                             hp::printlnCl(res.output, hp::RED);
