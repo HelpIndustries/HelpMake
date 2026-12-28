@@ -1669,6 +1669,7 @@ int Parser::executeConfigs(const std::vector<std::string> &names) {
             hp::printlnCl("Available configs:", hp::YELLOW);
             for (const auto &[n, _] : configs)
                 std::cout << std::format("- {}\n", n);
+            rc = 1;
             continue;
         }
 
