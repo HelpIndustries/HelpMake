@@ -355,6 +355,7 @@ int main(int argc, char *argv[]) {
         for (const auto &name : names) {
 
             Config local = parser.inheritConfig(parser.getConfigs()[name]);
+            local.run = true;
             std::string tag = std::format("[HelpMake] Config '{}':", name);
 
             bool allowConfigInputs = local.v_Subsets.empty();
