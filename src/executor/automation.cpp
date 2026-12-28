@@ -755,29 +755,25 @@ int Parser::autoIncludes(Config &c, const std::string &tag) {
     std::vector<std::filesystem::path> allHeaders;
 
     std::error_code ec;
-    for (auto it = std::filesystem::recursive_directory_iterator(".", std::filesystem::directory_options::skip_permission_denied, ec);
-         it != std::filesystem::recursive_directory_iterator(); it.increment(ec)) {
-        if (ec)
-            break;
-
-        const auto &path = it->path();
-
-        if (it->is_directory() && isExcludedDir(path)) {
-            it.disable_recursion_pending();
+    for (std::filesystem::recursive_directory_iterator it(".", std::filesystem::directory_options::skip_permission_denied, ec), end;
+         it != end && !ec;
+         it.increment(ec)) {
+        if (it->is_directory(ec)) {
+            if (isExcludedDir(it->path()) || std::filesystem::exists(it->path() / "HelpMake.txt", ec)) {
+                it.disable_recursion_pending();
+                continue;
+            }
+            if (isNamedIncludeDir(it->path())) {
+                headerDirs.push_back(it->path().lexically_normal().generic_string());
+            }
             continue;
         }
 
-        if (it->is_directory() && isNamedIncludeDir(path)) {
-            c.includeFiles.push_back(path.lexically_relative(".").generic_string());
-            it.disable_recursion_pending();
-            continue;
-        }
-
-        if (it->is_regular_file() && hasHeaderExt(path)) {
-            auto rel = path.lexically_relative(".");
-            allHeaders.push_back(rel);
-            auto parent = rel.parent_path();
-            headerDirs.push_back(parent.empty() ? "." : parent.generic_string());
+        if (it->is_regular_file(ec) && hasHeaderExt(it->path())) {
+            std::filesystem::path norm = it->path().lexically_normal();
+            allHeaders.push_back(norm);
+            std::string parent = norm.parent_path().generic_string();
+            headerDirs.push_back(parent.empty() ? "." : parent);
         }
     }
 
@@ -872,9 +868,6 @@ int Parser::autoLinkFlags(Config &c, const std::string &tag) {
         }
     }
 
-    if (hasExplicitLinks)
-        return 0;
-
     auto comp = hm::makeCompiler(c.compiler);
     if (!comp)
         return 0;
@@ -886,6 +879,7 @@ int Parser::autoLinkFlags(Config &c, const std::string &tag) {
         std::string_view gccFlag;
         std::string_view msvcFlag;
         std::size_t maxVersion = 0;
+        bool stdRuntime = false;
     };
 
     static constexpr std::array<LinkEntry, 123> linkTable = {{
@@ -906,9 +900,9 @@ int Parser::autoLinkFlags(Config &c, const std::string &tag) {
         {"dlfcn.h", "-ldl", "", 0},
         {"mqueue.h", "-lrt", "", 0},
         {"aio.h", "-lrt", "", 0},
-        {"filesystem", "-lstdc++fs", "", 9},
-        {"experimental/filesystem", "-lstdc++fs", "", 9},
-        {"stacktrace", "-lstdc++_libbacktrace", "", 14},
+        {"filesystem", "-lstdc++fs", "", 9, true},
+        {"experimental/filesystem", "-lstdc++fs", "", 9, true},
+        {"stacktrace", "-lstdc++_libbacktrace", "", 14, true},
         {"omp.h", "-fopenmp", "/openmp", 0},
         {"winsock2.h", "-lws2_32", "ws2_32.lib", 0},
         {"ws2tcpip.h", "-lws2_32", "ws2_32.lib", 0},
@@ -1011,8 +1005,7 @@ int Parser::autoLinkFlags(Config &c, const std::string &tag) {
         {"Python.h", "-lpython3", "", 0},
         {"ncurses.h", "-lncurses", "", 0},
         {"readline/readline.h", "-lreadline", "", 0},
-        {"print", "-lstdc++exp", "", 0},
-
+        {"print", "-lstdc++exp", "", 0, true},
     }};
 
     if (c.v_inputFiles.empty())
@@ -1059,6 +1052,8 @@ int Parser::autoLinkFlags(Config &c, const std::string &tag) {
             for (const auto &e : linkTable) {
                 if (e.header != value)
                     continue;
+                if (hasExplicitLinks && !e.stdRuntime)
+                    break;
                 std::string_view flag = useMsvc ? e.msvcFlag : e.gccFlag;
                 if (flag.empty())
                     break;

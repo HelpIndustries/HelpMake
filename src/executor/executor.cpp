@@ -98,9 +98,20 @@ ModuleScanResult scanModuleSource(const std::string &srcFile) {
 
 int Parser::execute() {
     if (cfg.compiler.empty() && cfg.v_inputFiles.empty() && cfg.v_Subsets.empty() && cfg.v_Depends.empty()) {
-        hp::printlnCl("[HelpMake] Error: No root target defined in HelpMake.txt.", hp::RED);
+        for (const auto &[name, config] : configs) {
+            if (config.isDefault) {
+                cfg.v_Info[std::format("[HelpMake] No root target defined. Using default Config '{}'.", name)] = hp::YELLOW;
+                return executeConfigs({name});
+            }
+        }
+        hp::printlnCl("\n[HelpMake] Error: No root target defined in HelpMake.txt.", hp::RED);
         if (!configs.empty()) {
-            hp::printlnCl("Specify '--config <name>' or '--config-all'. Available configs:", hp::YELLOW);
+            bool allTests = std::ranges::all_of(configs, [](const auto &kv) { return kv.second.test; });
+            if (allTests)
+                hp::printlnCl("Run 'hm --test', or specify '--config <name>' / '--config-all'. Available configs:", hp::YELLOW);
+            else
+                hp::printlnCl("Specify '--config <name>' or '--config-all'. Available configs:", hp::YELLOW);
+
             for (const auto &[n, _] : configs)
                 std::cout << "  - " << n << "\n";
         }
@@ -186,7 +197,7 @@ int Parser::resolveDependencies(Config &c, const std::string &tag) {
             return 1;
 
         for (const auto &inc : dep.includes) {
-            std::string fullPath = depRoot + "/" + inc;
+            std::string fullPath = depRoot + (inc == "." ? "" : "/" + inc);
             c.includeFiles.push_back(fullPath);
             c.flags += " " + comp->includeFlag(fullPath);
         }
@@ -198,19 +209,66 @@ int Parser::resolveDependencies(Config &c, const std::string &tag) {
                 c.flags += " -L" + depRoot + "/" + ld;
         }
 
+        auto resolveDepLink = [&](const std::string &raw) -> std::string {
+            std::string entry = trim(raw);
+            if (entry.empty())
+                return "";
+
+            if (entry.starts_with("-") || entry.starts_with("/") || entry.starts_with(depRoot))
+                return entry;
+
+            std::filesystem::path p(entry);
+            bool hasDir = p.has_parent_path();
+            bool hasLibExt = entry.ends_with(".a") || entry.ends_with(".lib") ||
+                             entry.ends_with(".so") || entry.ends_with(".dll") ||
+                             entry.ends_with(".dylib");
+
+            if (hasDir || hasLibExt)
+                return depRoot + "/" + entry;
+
+            std::string archiveName = comp->isMSVC() ? (entry + ".lib") : ("lib" + entry + ".a");
+            std::string candidate = depRoot + "/" + archiveName;
+            if (std::filesystem::exists(candidate))
+                return candidate;
+
+            return comp->isMSVC() ? (entry + ".lib") : ("-l" + entry);
+        };
+
+        auto resolveDepLinkFlag = [&](const std::string &raw) -> std::string {
+            std::string trimmed = trim(raw);
+            if (trimmed.empty())
+                return "";
+
+            std::string out;
+            for (const auto &tok : splitArgs(trimmed)) {
+                if (!out.empty())
+                    out += " ";
+
+                if (tok.starts_with("-") || tok.starts_with("/") ||
+                    tok.ends_with(".a") || tok.ends_with(".lib") ||
+                    tok.ends_with(".so") || tok.ends_with(".dll")) {
+                    out += tok;
+                } else {
+                    out += comp->isMSVC() ? (tok + ".lib") : ("-l" + tok);
+                }
+            }
+            return out;
+        };
+
         std::string depLinkFlags;
-        for (const auto &lf : dep.linkFlags)
-            depLinkFlags += " " + lf;
-
-        for (const auto &ln : dep.links)
-            depLinkFlags += " " + depRoot + "/" + ln;
-
-        if (!comp->isMSVC() && !depLinkFlags.empty()) {
-            c.flags += " -Wl,--start-group " + depLinkFlags + " -Wl,--end-group";
-        } else {
-            c.flags += depLinkFlags;
+        for (const auto &lf : dep.linkFlags) {
+            std::string resolved = resolveDepLinkFlag(lf);
+            if (!resolved.empty())
+                depLinkFlags += " " + resolved;
         }
 
+        for (const auto &ln : dep.links) {
+            std::string resolved = resolveDepLink(ln);
+            if (!resolved.empty())
+                depLinkFlags += " " + resolved;
+        }
+
+        c.flags += depLinkFlags;
         c.v_Info[std::format("{} {} dependency '{}' from '{}'", tag, c.dryRun ? "Would link" : "Linked", depName, depRoot)] = hp::GREEN;
     }
     return 0;
@@ -598,7 +656,9 @@ int Parser::executeConfig(const Config &c, const std::string &name) {
         bool isLinker = tok.rfind("-l", 0) == 0 || tok.rfind("/l", 0) == 0 ||
                         tok.rfind("-L", 0) == 0 || tok.rfind("-Wl,", 0) == 0 ||
                         tok.rfind("-fuse-ld=", 0) == 0 ||
-                        tok.ends_with(".a") || tok.ends_with(".lib") || tok.ends_with(".so");
+                        tok.ends_with(".a") || tok.ends_with(".lib") ||
+                        tok.ends_with(".so") || tok.ends_with(".dylib") ||
+                        tok.ends_with(".o") || tok.ends_with(".obj");
         if (isLinker) {
             if (!linkFlags.empty())
                 linkFlags += " ";
@@ -1052,6 +1112,10 @@ int Parser::executeConfig(const Config &c, const std::string &name) {
         }
 
         if (exitCode == 0) {
+            if (expandedFiles.empty() && c.v_Modules.empty()) {
+                hp::printlnCl(std::format("\n{} Error: No Input Files found.", tag), hp::RED);
+                return 1;
+            }
             std::vector<std::string> args;
             std::string binary;
             auto outputParent = std::filesystem::path(c.output).parent_path();
@@ -1379,23 +1443,46 @@ int Parser::executeConfig(const Config &c, const std::string &name) {
                 }
 
                 try {
-                    if (src.find('*') != std::string::npos) {
+                    if (std::size_t pos = src.find("**"); pos != std::string::npos) {
+                        std::string path = src.substr(0, pos);
+                        while (!path.empty() && (path.back() == '/' || path.back() == '\\'))
+                            path.pop_back();
+                        if (path.empty())
+                            path = ".";
 
+                        std::string ext = std::filesystem::path(src).extension().string();
+                        std::error_code ec;
+
+                        for (std::filesystem::recursive_directory_iterator it(path, std::filesystem::directory_options::skip_permission_denied, ec), end;
+                             it != end && !ec;
+                             it.increment(ec)) {
+                            if (!it->is_regular_file(ec) || ec)
+                                continue;
+                            if (!ext.empty() && it->path().extension() != ext)
+                                continue;
+
+                            std::filesystem::path rel = it->path().lexically_relative(path);
+                            std::filesystem::path outFile = std::filesystem::path(dest) / rel;
+                            std::filesystem::create_directories(outFile.parent_path(), ec);
+                            std::filesystem::copy_file(it->path(), outFile, std::filesystem::copy_options::overwrite_existing, ec);
+                        }
+                    } else if (src.find('*') != std::string::npos) {
                         std::filesystem::path p(src);
                         std::string dir = p.parent_path().string();
                         if (dir.empty())
                             dir = ".";
 
                         std::string ext = p.extension().string();
+                        std::error_code ec;
+                        std::filesystem::create_directories(dest, ec);
 
-                        for (const auto &entry : std::filesystem::directory_iterator(dir)) {
-                            if (!entry.is_regular_file())
+                        for (const auto &entry : std::filesystem::directory_iterator(dir, ec)) {
+                            if (!entry.is_regular_file(ec) || ec)
                                 continue;
                             if (!ext.empty() && entry.path().extension() != ext)
                                 continue;
 
-                            std::filesystem::copy_file(entry.path(), std::filesystem::path(dest) / entry.path().filename(),
-                                                       std::filesystem::copy_options::overwrite_existing);
+                            std::filesystem::copy_file(entry.path(), std::filesystem::path(dest) / entry.path().filename(), std::filesystem::copy_options::overwrite_existing, ec);
                         }
 
                     } else if (std::filesystem::is_directory(src)) {

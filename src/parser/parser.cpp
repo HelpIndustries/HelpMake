@@ -241,7 +241,7 @@ int Parser::parse() {
         cfg.output = "a.out";
 #endif
         if (!cfg.updateLock)
-            hp::printlnCl(std::format("Output not specified. Using default: {}", cfg.output), hp::YELLOW);
+            cfg.v_Info[std::format("Warning: Output not specified. Using default: {}", cfg.output) = hp::YELLOW];
     }
 
     bool rootNeedsExplicit = !cfg.autoDetect && !cfg.forceAuto && configs.empty() && cfg.v_Subsets.empty() && !cfg.allCfgs;
@@ -717,7 +717,7 @@ int Parser::parseSection(const FileSection &section, Config &target, bool isRoot
     if (!isRoot && cfg.debug)
         hp::printlnCl(std::format("\nFound Config {}:", section.configName), hp::CYAN);
 
-    static constexpr std::array<std::string_view, 42> knownKeys = {
+    static constexpr std::array<std::string_view, 43> knownKeys = {
         "Compiler:",
         "Version:",
         "Output:",
@@ -741,6 +741,7 @@ int Parser::parseSection(const FileSection &section, Config &target, bool isRoot
         "MsConformance:",
         "Run-After:",
         "Run-Before:",
+        "Default:",
         "Copy {",
         "InputFiles {",
         "Includes {",
@@ -821,6 +822,21 @@ int Parser::parseSection(const FileSection &section, Config &target, bool isRoot
         debugField("Subset", subsetTarget.empty() ? path : std::format("{} -> {}", path, subsetTarget), section.configName);
     };
 
+    auto parseConfigBool = [&](std::string_view keyName, const std::string &rawValue, bool &outField) -> bool {
+        std::string val = to_lower(trim(rawValue));
+        if (val == "true" || val == "1") {
+            outField = true;
+            return true;
+        }
+        if (val == "false" || val == "0") {
+            outField = false;
+            return true;
+        }
+        std::string hint = (val.starts_with('t') || val.starts_with('y')) ? "true" : "false";
+        cfg.v_Errors.push_back(std::format("[HelpMake] Error: {}:{}: Invalid boolean '{}' for '{}'. Did you mean '{}' ?", filename.string(), lineNo, val, keyName, hint));
+        return false;
+    };
+
     for (const auto &e_line : section.lines) {
         ++lineNo;
 
@@ -858,7 +874,7 @@ int Parser::parseSection(const FileSection &section, Config &target, bool isRoot
         }
 
         if (!currentBlock.empty()) {
-            if (line.find("}") != std::string_view::npos) {
+            if (trim_view(line) == "}") {
                 currentBlock.clear();
                 continue;
             }
@@ -1135,19 +1151,22 @@ int Parser::parseSection(const FileSection &section, Config &target, bool isRoot
                 cfg.v_Errors.push_back(std::format("[HelpMake] Error: {}:{}: 'Test:' is only valid inside a Config block", filename.string(), lineNo));
                 continue;
             }
-
-            std::string val = to_lower(trim(*testValue));
-
-            if (val == "true" || val == "1")
-                target.test = true;
-            else if (val == "false" || val == "0")
-                target.test = false;
-            else {
-                cfg.v_Info[std::format("{} Warning: Unknown value '{}' for Test:, defaulting to false", filename.string(), val)] = hp::YELLOW;
-                target.test = false;
-            }
-
+            parseConfigBool("Test:", *testValue, target.test);
             debugField("Test", target.test, section.configName);
+        } else if (auto defaultValue = fieldValue(line, "Default:"); defaultValue) {
+            if (isRoot) {
+                cfg.v_Errors.push_back(std::format("[HelpMake] Error: {}:{}: 'Default:' is only valid inside a Config block", filename.string(), lineNo));
+                continue;
+            }
+            if (parseConfigBool("Default:", *defaultValue, target.isDefault) && target.isDefault) {
+                for (const auto &[existingName, existingCfg] : configs) {
+                    if (existingCfg.isDefault && existingName != section.configName) {
+                        cfg.v_Errors.push_back(std::format("[HelpMake] Error: {}:{}: Multiple default configs defined ('{}' and '{}').", filename.string(), lineNo, existingName, section.configName));
+                        break;
+                    }
+                }
+            }
+            debugField("Default", target.isDefault, section.configName);
         } else if (auto configDependenciesValue = fieldValue(line, "Depends:"); configDependenciesValue) {
             std::string cleaned;
             for (char c : *configDependenciesValue)
