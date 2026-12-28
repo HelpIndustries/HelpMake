@@ -1,28 +1,42 @@
+<!-- Optional sections (remove if unused): Verification, Notes -->
+
 ## Summary
-Description
+<!-- What changed and why. -->
 
 Closes #
 
 ## Area
+- [ ] Cli
 - [ ] Parser
 - [ ] Executor
-- [ ] Toolchains / targets
+- [ ] Toolchains
 - [ ] Generators
-- [ ] CLI / process / fs
+- [ ] Process / Fs
+- [ ] Init / Templates
+- [ ] Library
+- [ ] Other
+<!-- If Other, specify what. -->
 
 ## Impact
-- [ ] Breaking change
-- [ ] Invalidates `.buildid` or changes generated output
+- [ ] Breaking Cli or HelpMake.txt change
+- [ ] Invalidates .buildid, .sourceid, or Build/HelpMake cache
+- [ ] Changes HelpMake.lock or generated Build.ninja, CMakeLists.txt, .clangd, or Compile_commands.json
+<!-- If checked, note migration steps or expected diffs. -->
 
-## Tested with
+## Tested With
 - [ ] GCC
 - [ ] Clang
 - [ ] MSVC
+- [ ] Zig / Go / Python
 
-Commands run:
+## Verification
+<!-- Paste test output or repro steps. -->
 
 ## Checklist
-- [ ] Clean C++20 build
-- [ ] Incremental `hm -b` and `.buildid` rebuild still work
-- [ ] Test suite `hm --test` passed.
-- [ ] Updated docs / README
+- [ ] Clean C++20 build with no new warnings
+- [ ] Hm --test and Hm --check passed
+- [ ] Added or updated Test: true config for behavior changes
+- [ ] Updated Help output, Docs, or Readme if flags, keys, or generators changed
+
+## Notes
+<!-- Extra context, trade-offs, or follow-ups. -->
