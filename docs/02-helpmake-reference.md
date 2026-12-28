@@ -36,6 +36,7 @@ Anything outside a block is parsed as a root-level field. Anything inside a `Con
 | `Ccache:` | bool | `false` | Use `ccache` if available |
 | `Linker:` | string | empty | Alternative linker, such as `mold` or `lld` (GCC/Clang) |
 | `Gen:` | string | empty | `ninja`, `cmake`, `.clangd`, `json` or `compile_commands` |
+| `Default:` | bool | false | Mark a Config Default |
 
 `Target:` and `Linker:` in the file currently override their command-line flags.
 
@@ -355,16 +356,37 @@ Config: debug {
 }
 
 Config: release {
+    Default: true
     Compiler: clang++
     Flags: -O3 -DNDEBUG -flto
     Output: build/release.exe
 }
 ```
-A config inherits these settings when it does not set its own: `Compiler`, `Version`, `Output`, `Flags`, `InputFiles`, `Includes`, `Modules`, `Kind`, `PreBuild`, `PostBuild`, `Copy`, `Depends` and tasks.
+A config inherits the cli arguments and the root's fields if not specified. There is some execeptions such as `Sanitize`, `Strip`, `Ccache`, `PkgConfig`, `Package` and `Subset`.
+Set them inside each config that needs them.
+---
+A Config marked `Default: true` will be built if there is no root target and that the user didnt specify a config to build.
+You cannot mark multiple Configs `Default: true`.
+Example:
+```txt
+Config: release-win {
+    win: Default: true
+    InputFiles: src/**/*.cpp
+    Flags {
+        -lm
+        win: -DWIN
+    }
+}
 
-It also inherits these enabled options: verbose, debug, dry-run, quiet, notify, rebuild, json and time. Disabling separate compilation is inherited too.
-
-`PCH`, `Jobs`, `Run`, `Target`, `Linker`, `Sanitize`, `Strip`, `Ccache`, `PkgConfig`, `Package` and `Subset` are not inherited. Set them inside each config that needs them. This currently also applies to command-line options such as `--run` and `--strip`.
+Config: release-unix {
+    unix: Default: true
+    InputFiles: src/**/*.cpp
+    Flags {
+        -lm
+        unix: -DWIN
+    }
+}
+```
 
 Build them:
 

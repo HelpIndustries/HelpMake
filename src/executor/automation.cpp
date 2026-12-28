@@ -1148,7 +1148,7 @@ int Parser::autoKind(Config &c, const std::string &tag) {
     }
 
     if (c.v_inputFiles.empty())
-        collectFiles(c, tag);
+        collectFiles(c, ".");
 
     static constexpr std::array<std::string_view, 7> extEntry{
         ".c",
