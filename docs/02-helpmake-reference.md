@@ -364,7 +364,7 @@ Config: release {
 ```
 A config inherits the cli arguments and the root's fields if not specified. There is some execeptions such as `Sanitize`, `Strip`, `Ccache`, `PkgConfig`, `Package` and `Subset`.
 Set them inside each config that needs them.
----
+
 A Config marked `Default: true` will be built if there is no root target and that the user didnt specify a config to build.
 You cannot mark multiple Configs `Default: true`.
 Example:
