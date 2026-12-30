@@ -193,7 +193,7 @@ int Parser::resolveDependencies(Config &c, const std::string &tag) {
         }
         std::string depRoot = "build/HelpMake/dep/" + dep.name;
 
-        if (!c.dryRun && buildDependency(dep) != 0)
+        if (!c.dryRun && buildDependency(dep, c) != 0)
             return 1;
 
         for (const auto &inc : dep.includes) {
@@ -218,20 +218,27 @@ int Parser::resolveDependencies(Config &c, const std::string &tag) {
                 return entry;
 
             std::filesystem::path p(entry);
-            bool hasDir = p.has_parent_path();
             bool hasLibExt = entry.ends_with(".a") || entry.ends_with(".lib") ||
                              entry.ends_with(".so") || entry.ends_with(".dll") ||
                              entry.ends_with(".dylib");
 
-            if (hasDir || hasLibExt)
+            if (hasLibExt)
                 return depRoot + "/" + entry;
 
-            std::string archiveName = comp->isMSVC() ? (entry + ".lib") : ("lib" + entry + ".a");
-            std::string candidate = depRoot + "/" + archiveName;
+            std::string fileName = p.filename().string();
+            std::string archiveName = comp->isMSVC()
+                                          ? (fileName + ".lib")
+                                          : ((fileName.starts_with("lib") ? fileName : "lib" + fileName) + ".a");
+
+            std::filesystem::path relArchive = p.has_parent_path() ? (p.parent_path() / archiveName) : std::filesystem::path(archiveName);
+            std::string candidate = depRoot + "/" + relArchive.generic_string();
             if (std::filesystem::exists(candidate))
                 return candidate;
 
-            return comp->isMSVC() ? (entry + ".lib") : ("-l" + entry);
+            if (p.has_parent_path())
+                return candidate;
+
+            return comp->isMSVC() ? (fileName + ".lib") : ("-l" + fileName);
         };
 
         auto resolveDepLinkFlag = [&](const std::string &raw) -> std::string {

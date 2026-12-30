@@ -120,7 +120,7 @@ class Parser {
     int parse();
     int buildCommand();
     int parseSection(const FileSection &section, Config &target, bool isRoot);
-    int buildDependency(const hm::Dependency &dep);
+    int buildDependency(const hm::Dependency &dep, const Config &c);
     int updateLock();
     int resolveDependencies(Config &c, const std::string &tag);
     int generateCompileCommands(const Config &c);

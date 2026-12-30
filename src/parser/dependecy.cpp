@@ -5,13 +5,13 @@
 #include <algorithm>
 #include <cctype>
 
-int Parser::buildDependency(const hm::Dependency &dep) {
+int Parser::buildDependency(const hm::Dependency &dep, const Config &c) {
     auto t0 = hp::startTimer();
     std::string tag = "[HelpMake]";
     std::string depRoot = "build/HelpMake/dep/" + dep.name;
 
     if (!dep.commit.empty() && ((dep.commit.size() != 40 && dep.commit.size() != 64) ||
-                                !std::ranges::all_of(dep.commit, [](unsigned char c) -> bool { return std::isxdigit(c) != 0; }))) {
+                                !std::ranges::all_of(dep.commit, [](unsigned char ch) -> bool { return std::isxdigit(ch) != 0; }))) {
         hp::printlnCl(std::format("{} Dependency '{}': invalid Git commit '{}'.", tag, dep.name, dep.commit), hp::RED);
         return 1;
     }
@@ -148,9 +148,11 @@ int Parser::buildDependency(const hm::Dependency &dep) {
     }
 
     std::string buildIdPath = depRoot + "/.buildid";
-    std::string currentId;
+    std::string currentId = "compiler=" + c.compiler + "\n";
     for (const auto &b : dep.builds)
-        currentId += b + "\n";
+        currentId += "build=" + b + "\n";
+    for (const auto &l : dep.links)
+        currentId += "link=" + l + "\n";
 
     std::string previousId;
     if (std::ifstream in(buildIdPath); in) {
@@ -160,6 +162,9 @@ int Parser::buildDependency(const hm::Dependency &dep) {
     }
 
     if (!dep.builds.empty() && previousId != currentId) {
+        std::error_code ec;
+        std::filesystem::remove_all(depRoot + "/build", ec);
+
         for (const auto &b : dep.builds) {
             auto r = hm::Process::run(std::format("cd \"{}\" && {}", depRoot, b));
             if (r.exitCode != 0) {
