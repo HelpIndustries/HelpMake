@@ -34,7 +34,7 @@ Closes #
 
 ## Checklist
 - [ ] Clean C++20 build with no new warnings
-- [ ] Hm --test and Hm --check passed
+- [ ] `hm --test` passed
 - [ ] Added or updated Test: true config for behavior changes
 - [ ] Updated Help output, Docs, or Readme if flags, keys, or generators changed
 
