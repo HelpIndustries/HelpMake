@@ -23,9 +23,9 @@ scoop install helpmake
 ```
 [Linux]
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Gag91/Help_Make/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/HelpIndustries/Help_Make/main/install.sh | bash
 ```
 [Windows]
 ```bash [Windows]
-curl -fsSL -o install.bat https://raw.githubusercontent.com/Gag91/Help_Make/main/install.bat && .\install.bat
+curl -fsSL -o install.bat https://raw.githubusercontent.com/HelpIndustries/Help_Make/main/install.bat && .\install.bat
 ```
